@@ -1,0 +1,30 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'kucoin-trading-bot'
+    environment: 'production'
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: 'trading-bot-primary'
+    static_configs:
+      - targets: ['trading-bot-primary:9090']
+        labels:
+          instance: 'primary'
+
+  - job_name: 'trading-bot-secondary'
+    static_configs:
+      - targets: ['trading-bot-secondary:9090']
+        labels:
+          instance: 'secondary'
+
+  - job_name: 'trading-bot-tertiary'
+    static_configs:
+      - targets: ['trading-bot-tertiary:9090']
+        labels:
+          instance: 'tertiary'
+

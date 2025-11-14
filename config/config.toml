@@ -1,0 +1,42 @@
+# Example configuration file for KuCoin Trading Bot
+# Override with environment variables or edit this file
+
+[exchange]
+api_key = ""  # Set via KUCOIN_API_KEY env var
+api_secret = ""  # Set via KUCOIN_API_SECRET env var
+api_passphrase = ""  # Set via KUCOIN_API_PASSPHRASE env var
+sandbox = true
+base_url = "https://api-futures.kucoin.com"
+
+[trading]
+enabled = true
+mode = "sandbox"
+initial_capital = 1000.0
+daily_profit_target_min = 1000.0
+daily_profit_target_max = 2000.0
+max_concurrent_positions = 20
+min_trade_profit = 5.0
+target_trade_profit = 10.0
+max_daily_trades = 200
+compound_profits = true
+
+[ai]
+model_path = "./models/ensemble.onnx"
+consensus_threshold = 0.85
+min_quality_score = 8.5
+num_ai_models = 7
+enable_cross_validation = true
+model_update_interval = 300
+sentiment_weight = 0.2
+
+[risk]
+max_position_size = 5000.0
+max_loss_per_trade = 0.02
+max_daily_loss = 500.0
+max_drawdown = 0.20
+max_leverage = 100
+default_leverage = 20
+stop_loss_multiplier = 1.5
+take_profit_ratio = 3.0
+enable_emergency_stop = true
+

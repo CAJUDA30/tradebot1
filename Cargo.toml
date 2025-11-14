@@ -1,0 +1,77 @@
+[package]
+name = "kucoin-ultimate-trading-bot"
+version = "2.0.0"
+edition = "2021"
+authors = ["Trading Bot Team"]
+description = "Ultimate KuCoin Trading Bot with 8-Layer AI Consensus and Triple Redundancy"
+
+[dependencies]
+# Async runtime
+tokio = { version = "1.35", features = ["full"] }
+tokio-tungstenite = "0.21"
+futures = "0.3"
+
+# KuCoin integration
+kucoin_api = "1.4.11"
+
+# HTTP & Networking
+reqwest = { version = "0.11", features = ["json", "rustls-tls", "stream"] }
+hyper = { version = "0.14", features = ["full"] }
+tower = "0.4"
+
+# Data handling
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1.6", features = ["v4", "serde"] }
+
+# Security
+hmac = "0.12"
+sha2 = "0.10"
+ring = "0.17"
+base64 = "0.21"
+
+# Performance
+rayon = "1.8"
+dashmap = "5.5"
+crossbeam = "0.8"
+parking_lot = "0.12"
+once_cell = "1.19"
+
+# Technical analysis
+ta = "0.5"
+
+# AI/ML (Optional - uncomment when adding actual AI models)
+# candle-core = "0.3"
+# ndarray = "0.15"
+
+# Database
+sqlx = { version = "0.7", features = ["runtime-tokio-rustls", "postgres", "chrono"] }
+redis = { version = "0.23", features = ["tokio-comp", "connection-manager"] }
+
+# Monitoring & Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+prometheus = "0.13"
+
+# Error handling
+anyhow = "1.0"
+thiserror = "1.0"
+
+# Configuration
+dotenv = "0.15"
+toml = "0.8"
+config = "0.13"
+
+# Testing
+[dev-dependencies]
+mockito = "1.2"
+proptest = "1.4"
+tokio-test = "0.4"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+
