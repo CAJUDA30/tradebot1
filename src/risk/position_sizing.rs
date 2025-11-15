@@ -1,2 +1,1 @@
 // Dynamic position sizing algorithms
-

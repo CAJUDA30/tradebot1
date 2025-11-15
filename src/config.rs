@@ -1,5 +1,5 @@
-use serde::{Deserialize, Serialize};
 use anyhow::Result;
+use serde::{Deserialize, Serialize};
 use std::env;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -53,7 +53,7 @@ pub struct AIConfig {
     pub num_ai_models: usize,
     pub enable_cross_validation: bool,
     pub model_update_interval: u64,
-    pub sentiment_weight: f64,  // Weight for 8th layer (sentiment)
+    pub sentiment_weight: f64, // Weight for 8th layer (sentiment)
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -152,11 +152,10 @@ pub struct PerformanceConfig {
 impl Config {
     pub fn load_from_env() -> Result<Self> {
         dotenv::dotenv().ok();
-        
+
         Ok(Config {
             exchange: ExchangeConfig {
-                api_key: env::var("KUCOIN_API_KEY")
-                    .unwrap_or_else(|_| "YOUR_API_KEY".to_string()),
+                api_key: env::var("KUCOIN_API_KEY").unwrap_or_else(|_| "YOUR_API_KEY".to_string()),
                 api_secret: env::var("KUCOIN_API_SECRET")
                     .unwrap_or_else(|_| "YOUR_API_SECRET".to_string()),
                 api_passphrase: env::var("KUCOIN_API_PASSPHRASE")
@@ -203,7 +202,7 @@ impl Config {
                 num_ai_models: 7,
                 enable_cross_validation: true,
                 model_update_interval: 300,
-                sentiment_weight: 0.2,  // 20% weight for sentiment layer
+                sentiment_weight: 0.2, // 20% weight for sentiment layer
             },
             risk: RiskConfig {
                 max_position_size: 5000.0,
@@ -221,8 +220,7 @@ impl Config {
                 grafana_port: 3001,
                 health_check_interval: 10,
                 alert_webhook: env::var("ALERT_WEBHOOK").unwrap_or_default(),
-                log_level: env::var("RUST_LOG")
-                    .unwrap_or_else(|_| "info".to_string()),
+                log_level: env::var("RUST_LOG").unwrap_or_else(|_| "info".to_string()),
             },
             infrastructure: InfrastructureConfig {
                 enable_redundancy: true,
@@ -231,7 +229,7 @@ impl Config {
                 self_healing_enabled: true,
             },
             sentiment: SentimentConfig {
-                enabled: env::var("TWITTER_BEARER_TOKEN").is_ok() 
+                enabled: env::var("TWITTER_BEARER_TOKEN").is_ok()
                     || env::var("GROK_API_KEY").is_ok(),
                 twitter: TwitterConfig {
                     api_key: env::var("TWITTER_API_KEY").unwrap_or_default(),
@@ -264,14 +262,14 @@ impl Config {
                 },
             },
             websocket: WebSocketConfig {
-                max_connections: 15,  // 50% of KuCoin limit (30)
-                message_rate_limit: 50,  // 50% of 100/10s limit
+                max_connections: 15,    // 50% of KuCoin limit (30)
+                message_rate_limit: 50, // 50% of 100/10s limit
                 reconnect_interval: 5,
                 enable_compression: true,
             },
             performance: PerformanceConfig {
-                target_latency: 3,  // 3ms
-                max_memory_usage: 8_000_000_000,  // 8GB
+                target_latency: 3,               // 3ms
+                max_memory_usage: 8_000_000_000, // 8GB
                 cpu_threshold: 80.0,
                 enable_caching: true,
                 cache_size: 1_000_000,
@@ -286,10 +284,9 @@ mod tests {
 
     #[test]
     fn test_config_defaults() {
-        let config = Config::load_from_env().unwrap();
+        let config = Config::load_from_env().expect("Failed to load test config");
         assert_eq!(config.infrastructure.num_redundant_systems, 3);
         assert_eq!(config.ai.consensus_threshold, 0.85);
         assert_eq!(config.ai.sentiment_weight, 0.2);
     }
 }
-

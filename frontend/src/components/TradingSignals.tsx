@@ -147,7 +147,7 @@ export const TradingSignals: React.FC = () => {
                         variant="contained"
                         color="primary"
                         startIcon={<PlayArrow />}
-                        onClick={() => handleExecuteSignal(signal.id)}
+                        onClick={() => handleExecuteSignal(signal.id, signal.symbol)}
                         size="small"
                       >
                         Execute

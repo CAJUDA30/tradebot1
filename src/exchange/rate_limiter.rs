@@ -1,6 +1,7 @@
+use anyhow::Result;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::Semaphore;
-use std::sync::Arc;
 
 /// Rate limiter to stay within KuCoin API limits
 /// KuCoin Futures: 30 connections, 100 messages per 10 seconds
@@ -18,18 +19,25 @@ impl RateLimiter {
             min_interval: Duration::from_millis(1000 / requests_per_second as u64),
         }
     }
-    
-    pub async fn acquire(&self) {
-        let _permit = self.semaphore.acquire().await.unwrap();
-        
-        let mut last = self.last_request.lock();
-        let elapsed = last.elapsed();
-        
+
+    pub async fn acquire(&self) -> Result<()> {
+        let _permit = self
+            .semaphore
+            .acquire()
+            .await
+            .map_err(|e| anyhow::anyhow!("Failed to acquire rate limit permit: {}", e))?;
+
+        let elapsed = {
+            let last = self.last_request.lock();
+            last.elapsed()
+        };
+
         if elapsed < self.min_interval {
             tokio::time::sleep(self.min_interval - elapsed).await;
         }
-        
+
+        let mut last = self.last_request.lock();
         *last = Instant::now();
+        Ok(())
     }
 }
-

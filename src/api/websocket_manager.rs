@@ -1,15 +1,15 @@
-use axum::extract::ws::{WebSocket, Message};
+use axum::extract::ws::{Message, WebSocket};
+use chrono::Utc;
 use futures::{sink::SinkExt, stream::StreamExt};
-use std::collections::HashMap;
-use std::sync::Arc;
-use tokio::sync::{RwLock, broadcast};
-use uuid::Uuid;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use chrono::Utc;
-use tracing::{info, error, warn};
+use std::collections::HashMap;
+use std::sync::Arc;
+use tokio::sync::{broadcast, RwLock};
+use tracing::{error, info, warn};
+use uuid::Uuid;
 
-use super::server::ApiServer;
+use super::server::{build_dashboard_stats, build_positions_snapshot, ApiServer};
 
 pub struct WebSocketManager {
     // Channel for broadcasting to all connected clients
@@ -28,7 +28,7 @@ struct ClientConnection {
 impl WebSocketManager {
     pub fn new() -> Self {
         let (broadcast_tx, _) = broadcast::channel(1000);
-        
+
         Self {
             broadcast_tx,
             clients: Arc::new(RwLock::new(HashMap::new())),
@@ -36,27 +36,26 @@ impl WebSocketManager {
         }
     }
 
-    pub async fn handle_connection(
-        self: Arc<Self>,
-        socket: WebSocket,
-        api_server: Arc<ApiServer>,
-    ) {
+    pub async fn handle_connection(self: Arc<Self>, socket: WebSocket, api_server: Arc<ApiServer>) {
         let client_id = Uuid::new_v4().to_string();
         info!("🔌 WebSocket client connected: {}", client_id);
-        
+
         let (sender, mut receiver) = socket.split();
-        
+
         // Register client
         let mut clients = self.clients.write().await;
-        clients.insert(client_id.clone(), ClientConnection {
-            id: client_id.clone(),
-            sender: Arc::new(RwLock::new(sender)),
-        });
+        clients.insert(
+            client_id.clone(),
+            ClientConnection {
+                id: client_id.clone(),
+                sender: Arc::new(RwLock::new(sender)),
+            },
+        );
         drop(clients);
-        
+
         // Subscribe to broadcasts
         let mut broadcast_rx = self.broadcast_tx.subscribe();
-        
+
         // Spawn task to handle incoming messages
         let self_clone = self.clone();
         let client_id_clone = client_id.clone();
@@ -64,36 +63,45 @@ impl WebSocketManager {
         tokio::spawn(async move {
             while let Some(Ok(msg)) = receiver.next().await {
                 if let Message::Text(text) = msg {
-                    self_clone.handle_client_message(
-                        &client_id_clone,
-                        &text,
-                        api_clone.clone()
-                    ).await;
+                    self_clone
+                        .handle_client_message(&client_id_clone, &text, api_clone.clone())
+                        .await;
                 } else if let Message::Close(_) = msg {
                     info!("🔌 Client {} disconnected", client_id_clone);
                     break;
                 }
             }
         });
-        
+
         // Send initial connection message
-        self.send_to_client(&client_id, json!({
-            "type": "connection",
-            "status": "connected",
-            "clientId": client_id,
-            "timestamp": Utc::now().to_rfc3339(),
-        })).await;
-        
+        self.send_to_client(
+            &client_id,
+            json!({
+                "type": "connection",
+                "status": "connected",
+                "clientId": client_id,
+                "timestamp": Utc::now().to_rfc3339(),
+            }),
+        )
+        .await;
+
         // Send real-time updates to client
         loop {
             tokio::select! {
                 // Broadcast messages
                 Ok(msg) = broadcast_rx.recv() => {
-                    if self.send_to_client(&client_id, serde_json::from_str(&msg).unwrap()).await.is_err() {
-                        break;
+                    match serde_json::from_str(&msg) {
+                        Ok(parsed) => {
+                            if self.send_to_client(&client_id, parsed).await.is_err() {
+                                break;
+                            }
+                        }
+                        Err(e) => {
+                            error!("Failed to parse broadcast message: {}", e);
+                        }
                     }
                 }
-                
+
                 // Send periodic updates based on subscriptions
                 _ = tokio::time::sleep(tokio::time::Duration::from_secs(1)) => {
                     if self.send_subscription_updates(&client_id, &api_server).await.is_err() {
@@ -102,7 +110,7 @@ impl WebSocketManager {
                 }
             }
         }
-        
+
         // Clean up on disconnect
         info!("🔌 Cleaning up client: {}", client_id);
         self.clients.write().await.remove(&client_id);
@@ -123,32 +131,50 @@ impl WebSocketManager {
                     subs.entry(client_id.to_string())
                         .or_insert_with(Vec::new)
                         .push(msg.channel.clone());
-                    
+
                     // Send confirmation
-                    let _ = self.send_to_client(client_id, json!({
-                        "type": "subscribed",
-                        "channel": msg.channel,
-                        "timestamp": Utc::now().to_rfc3339(),
-                    })).await;
+                    let _ = self
+                        .send_to_client(
+                            client_id,
+                            json!({
+                                "type": "subscribed",
+                                "channel": msg.channel,
+                                "timestamp": Utc::now().to_rfc3339(),
+                            }),
+                        )
+                        .await;
                 }
                 "unsubscribe" => {
-                    info!("📡 Client {} unsubscribing from: {}", client_id, msg.channel);
+                    info!(
+                        "📡 Client {} unsubscribing from: {}",
+                        client_id, msg.channel
+                    );
                     if let Some(channels) = self.subscriptions.write().await.get_mut(client_id) {
                         channels.retain(|c| c != &msg.channel);
                     }
-                    
+
                     // Send confirmation
-                    let _ = self.send_to_client(client_id, json!({
-                        "type": "unsubscribed",
-                        "channel": msg.channel,
-                        "timestamp": Utc::now().to_rfc3339(),
-                    })).await;
+                    let _ = self
+                        .send_to_client(
+                            client_id,
+                            json!({
+                                "type": "unsubscribed",
+                                "channel": msg.channel,
+                                "timestamp": Utc::now().to_rfc3339(),
+                            }),
+                        )
+                        .await;
                 }
                 "ping" => {
-                    let _ = self.send_to_client(client_id, json!({
-                        "type": "pong",
-                        "timestamp": Utc::now().to_rfc3339(),
-                    })).await;
+                    let _ = self
+                        .send_to_client(
+                            client_id,
+                            json!({
+                                "type": "pong",
+                                "timestamp": Utc::now().to_rfc3339(),
+                            }),
+                        )
+                        .await;
                 }
                 _ => {
                     warn!("Unknown message type: {}", msg.msg_type);
@@ -174,13 +200,13 @@ impl WebSocketManager {
                     "performance" => self.get_performance_update(api_server).await,
                     _ => continue,
                 };
-                
+
                 let message = json!({
                     "channel": channel,
                     "data": data,
                     "timestamp": Utc::now().to_rfc3339(),
                 });
-                
+
                 self.send_to_client(client_id, message).await?;
             }
         }
@@ -201,35 +227,38 @@ impl WebSocketManager {
     }
 
     async fn get_stats_update(&self, api: &Arc<ApiServer>) -> serde_json::Value {
-        json!({
-            "dailyPnL": 1247.85,
-            "winRate": 87.5,
-            "activePositions": 8,
-            "systemHealth": 99.9,
-            "latency": 12.5,
-            "isTrading": true,
-        })
+        match build_dashboard_stats(api).await {
+            Ok(stats) => json!({
+                "dailyPnL": stats.daily_pnl,
+                "winRate": stats.win_rate,
+                "activePositions": stats.active_positions,
+                "systemHealth": stats.system_health,
+                "latency": stats.latency,
+                "isTrading": stats.is_trading,
+            }),
+            Err(_) => json!({
+                "error": "unavailable"
+            }),
+        }
     }
 
     async fn get_positions_update(&self, api: &Arc<ApiServer>) -> serde_json::Value {
-        json!([
-            {
-                "id": "pos_001",
-                "symbol": "BTCUSDT",
-                "side": "SHORT",
-                "pnl": 150.0,
-                "pnlPercent": 1.38,
-                "consensus": 0.89,
-            },
-            {
-                "id": "pos_002",
-                "symbol": "ETHUSDT",
-                "side": "SHORT",
-                "pnl": 75.0,
-                "pnlPercent": 0.65,
-                "consensus": 0.92,
-            }
-        ])
+        match build_positions_snapshot(api).await {
+            Ok(positions) => json!(positions
+                .iter()
+                .map(|pos| {
+                    json!({
+                        "id": pos.id,
+                        "symbol": pos.symbol,
+                        "side": pos.side,
+                        "pnl": pos.pnl,
+                        "pnlPercent": pos.pnl_percent,
+                        "consensus": pos.consensus,
+                    })
+                })
+                .collect::<Vec<_>>()),
+            Err(_) => json!([]),
+        }
     }
 
     async fn get_consensus_update(&self, api: &Arc<ApiServer>) -> serde_json::Value {
@@ -328,8 +357,9 @@ impl WebSocketManager {
                 "consensus": trade.consensus,
                 "status": trade.status,
             }
-        }).to_string();
-        
+        })
+        .to_string();
+
         let _ = self.broadcast_tx.send(message);
     }
 
@@ -337,8 +367,9 @@ impl WebSocketManager {
         let message = json!({
             "type": "consensus",
             "data": consensus,
-        }).to_string();
-        
+        })
+        .to_string();
+
         let _ = self.broadcast_tx.send(message);
     }
 
@@ -346,8 +377,9 @@ impl WebSocketManager {
         let message = json!({
             "type": "alert",
             "data": alert,
-        }).to_string();
-        
+        })
+        .to_string();
+
         let _ = self.broadcast_tx.send(message);
     }
 }
@@ -389,4 +421,3 @@ pub struct Alert {
     pub message: String,
     pub timestamp: String,
 }
-

@@ -1,2 +1,0 @@
-// Momentum strategy
-

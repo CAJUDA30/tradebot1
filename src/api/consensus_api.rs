@@ -3,10 +3,10 @@ use axum::{
     http::StatusCode,
     Json,
 };
-use serde::{Deserialize, Serialize};
-use std::sync::Arc;
 use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
 use serde_json::json;
+use std::sync::Arc;
 use tracing::info;
 
 use super::server::ApiServer;
@@ -54,12 +54,12 @@ pub async fn get_consensus_breakdown(
     Query(params): Query<ConsensusQuery>,
 ) -> Result<Json<ConsensusBreakdown>, StatusCode> {
     let symbol = params.symbol.unwrap_or("BTCUSDT".to_string());
-    
+
     info!("🧠 Getting consensus breakdown for: {}", symbol);
-    
+
     // Build detailed layer breakdown
     let mut layers = Vec::new();
-    
+
     // Layer 1: Primary Signal Generation
     layers.push(ConsensusLayerDetail {
         layer_number: 1,
@@ -106,7 +106,7 @@ pub async fn get_consensus_breakdown(
         execution_time: 45,
         last_updated: Utc::now(),
     });
-    
+
     // Layer 2: Technical Validation
     layers.push(ConsensusLayerDetail {
         layer_number: 2,
@@ -161,7 +161,7 @@ pub async fn get_consensus_breakdown(
         execution_time: 32,
         last_updated: Utc::now(),
     });
-    
+
     // Layer 3: Volume Profile
     layers.push(ConsensusLayerDetail {
         layer_number: 3,
@@ -205,7 +205,7 @@ pub async fn get_consensus_breakdown(
         execution_time: 28,
         last_updated: Utc::now(),
     });
-    
+
     // Layer 4: Pattern Recognition
     layers.push(ConsensusLayerDetail {
         layer_number: 4,
@@ -242,7 +242,7 @@ pub async fn get_consensus_breakdown(
         execution_time: 55,
         last_updated: Utc::now(),
     });
-    
+
     // Layer 5: Risk Assessment
     layers.push(ConsensusLayerDetail {
         layer_number: 5,
@@ -286,7 +286,7 @@ pub async fn get_consensus_breakdown(
         execution_time: 38,
         last_updated: Utc::now(),
     });
-    
+
     // Layer 6: Market Regime
     layers.push(ConsensusLayerDetail {
         layer_number: 6,
@@ -330,7 +330,7 @@ pub async fn get_consensus_breakdown(
         execution_time: 42,
         last_updated: Utc::now(),
     });
-    
+
     // Layer 7: Meta-Learning
     layers.push(ConsensusLayerDetail {
         layer_number: 7,
@@ -374,7 +374,7 @@ pub async fn get_consensus_breakdown(
         execution_time: 48,
         last_updated: Utc::now(),
     });
-    
+
     // Layer 8: Social Sentiment (Grok AI)
     layers.push(ConsensusLayerDetail {
         layer_number: 8,
@@ -413,23 +413,20 @@ pub async fn get_consensus_breakdown(
         execution_time: 125,
         last_updated: Utc::now(),
     });
-    
+
     // Calculate overall consensus
-    let overall_confidence = layers.iter()
-        .map(|l| l.confidence)
-        .sum::<f64>() / 8.0;
-    
-    let decision = if overall_confidence >= 0.85 && 
-                      layers.iter().all(|l| l.status == "PASSED") {
+    let overall_confidence = layers.iter().map(|l| l.confidence).sum::<f64>() / 8.0;
+
+    let decision = if overall_confidence >= 0.85 && layers.iter().all(|l| l.status == "PASSED") {
         "SHORT"
     } else if overall_confidence >= 0.70 {
         "HOLD"
     } else {
         "BLOCKED"
     };
-    
+
     let quality_score = calculate_quality_score(&layers);
-    
+
     Ok(Json(ConsensusBreakdown {
         symbol,
         layers,
@@ -444,14 +441,15 @@ fn calculate_quality_score(layers: &[ConsensusLayerDetail]) -> f64 {
     // Calculate quality based on layer agreement and confidence
     let avg_confidence = layers.iter().map(|l| l.confidence).sum::<f64>() / layers.len() as f64;
     let std_dev = {
-        let variance = layers.iter()
+        let variance = layers
+            .iter()
             .map(|l| (l.confidence - avg_confidence).powi(2))
-            .sum::<f64>() / layers.len() as f64;
+            .sum::<f64>()
+            / layers.len() as f64;
         variance.sqrt()
     };
-    
+
     // Quality score: high confidence + low variance = high quality
     let consistency_score = 1.0 - (std_dev * 2.0).min(1.0);
     (avg_confidence * 0.7) + (consistency_score * 0.3)
 }
-

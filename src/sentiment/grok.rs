@@ -1,6 +1,6 @@
-use anyhow::Result;
+use super::{GrokAnalysis, TelegramMetrics, TradingRecommendation, TwitterMetrics};
 use crate::config::SentimentConfig;
-use super::{GrokAnalysis, TradingRecommendation, TwitterMetrics, TelegramMetrics};
+use anyhow::Result;
 
 pub struct GrokAIAnalyzer {
     api_key: String,
@@ -18,7 +18,7 @@ impl GrokAIAnalyzer {
             max_tokens: config.grok.max_tokens,
         })
     }
-    
+
     pub async fn analyze(
         &self,
         symbol: &str,
@@ -27,9 +27,9 @@ impl GrokAIAnalyzer {
     ) -> Result<GrokAnalysis> {
         // TODO: Implement actual Grok AI API integration
         // For now, return mock analysis based on the metrics
-        
+
         let avg_sentiment = (twitter.sentiment_score + telegram.sentiment_score) / 2.0;
-        
+
         let recommendation = if avg_sentiment < -0.3 {
             TradingRecommendation::Short
         } else if avg_sentiment < -0.5 {
@@ -39,7 +39,7 @@ impl GrokAIAnalyzer {
         } else {
             TradingRecommendation::Neutral
         };
-        
+
         Ok(GrokAnalysis {
             trading_recommendation: recommendation,
             sentiment_score: avg_sentiment,
@@ -53,4 +53,3 @@ impl GrokAIAnalyzer {
         })
     }
 }
-

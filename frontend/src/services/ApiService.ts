@@ -226,7 +226,7 @@ class ApiService {
     }
   }
 
-  // WebSocket connection is now handled by BulletproofWebSocketManager
+  // WebSocket connection is now handled by FixedWebSocketManager
 
   // Subscribe to WebSocket events (delegates to bulletproof manager)
   subscribe(event: string, callback: (data: any) => void): () => void {

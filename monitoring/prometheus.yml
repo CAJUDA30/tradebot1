@@ -1,30 +1,48 @@
+# Prometheus Configuration for Trading Bot Monitoring
+
 global:
   scrape_interval: 15s
   evaluation_interval: 15s
   external_labels:
-    cluster: 'kucoin-trading-bot'
+    monitor: 'trading-bot-monitor'
     environment: 'production'
 
+# Alerting configuration
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+          - alertmanager:9093
+
+# Load rules once and periodically evaluate them
+rule_files:
+  - "alerts.yml"
+
+# Scrape configurations
 scrape_configs:
-  - job_name: 'prometheus'
+  # Trading bot metrics
+  - job_name: 'trading-bot'
     static_configs:
-      - targets: ['localhost:9090']
-
-  - job_name: 'trading-bot-primary'
+      - targets: ['trading-bot:8080']
+    metrics_path: /metrics
+    scrape_interval: 5s
+    
+  # PostgreSQL exporter
+  - job_name: 'postgresql'
     static_configs:
-      - targets: ['trading-bot-primary:9090']
-        labels:
-          instance: 'primary'
-
-  - job_name: 'trading-bot-secondary'
+      - targets: ['postgres-exporter:9187']
+    
+  # Redis exporter
+  - job_name: 'redis'
     static_configs:
-      - targets: ['trading-bot-secondary:9090']
-        labels:
-          instance: 'secondary'
-
-  - job_name: 'trading-bot-tertiary'
+      - targets: ['redis-exporter:9121']
+    
+  # Node exporter for system metrics
+  - job_name: 'node'
     static_configs:
-      - targets: ['trading-bot-tertiary:9090']
-        labels:
-          instance: 'tertiary'
-
+      - targets: ['node-exporter:9100']
+    
+  # Nginx exporter
+  - job_name: 'nginx'
+    static_configs:
+      - targets: ['nginx-exporter:9113']

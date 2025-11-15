@@ -41,12 +41,12 @@ mod api_tests {
             Ok(res) => {
                 assert_eq!(res.status(), 200);
                 let body: serde_json::Value = res.json().await.unwrap();
-                
+
                 assert!(body.get("daily_pnl").is_some());
                 assert!(body.get("win_rate").is_some());
                 assert!(body.get("active_positions").is_some());
                 assert!(body.get("system_health").is_some());
-                
+
                 println!("✅ Stats endpoint passed: {:?}", body);
             }
             Err(e) => {
@@ -68,7 +68,10 @@ mod api_tests {
                 assert_eq!(res.status(), 200);
                 let body: serde_json::Value = res.json().await.unwrap();
                 assert!(body.is_array());
-                println!("✅ Positions endpoint passed: {} positions", body.as_array().unwrap().len());
+                println!(
+                    "✅ Positions endpoint passed: {} positions",
+                    body.as_array().unwrap().len()
+                );
             }
             Err(e) => {
                 println!("⚠️  Positions test failed (server not running?): {}", e);
@@ -88,17 +91,20 @@ mod api_tests {
             Ok(res) => {
                 assert_eq!(res.status(), 200);
                 let body: serde_json::Value = res.json().await.unwrap();
-                
+
                 assert!(body.get("layers").is_some());
                 assert!(body.get("overall_consensus").is_some());
                 assert!(body.get("decision").is_some());
-                
+
                 let layers = body["layers"].as_array().unwrap();
                 assert_eq!(layers.len(), 8, "Should have 8 layers");
-                
+
                 println!("✅ Consensus endpoint passed: {} layers", layers.len());
                 println!("   Decision: {}", body["decision"]);
-                println!("   Overall consensus: {}%", body["overall_consensus"].as_f64().unwrap() * 100.0);
+                println!(
+                    "   Overall consensus: {}%",
+                    body["overall_consensus"].as_f64().unwrap() * 100.0
+                );
             }
             Err(e) => {
                 println!("⚠️  Consensus test failed (server not running?): {}", e);
@@ -118,12 +124,12 @@ mod api_tests {
             Ok(res) => {
                 assert_eq!(res.status(), 200);
                 let body: serde_json::Value = res.json().await.unwrap();
-                
+
                 assert!(body.get("symbol").is_some());
                 assert!(body.get("passed").is_some());
                 assert!(body.get("overall_confidence").is_some());
                 assert!(body.get("recommendation").is_some());
-                
+
                 println!("✅ Verify symbol endpoint passed");
                 println!("   Symbol: {}", body["symbol"]);
                 println!("   Passed: {}", body["passed"]);
@@ -138,7 +144,7 @@ mod api_tests {
     #[tokio::test]
     async fn test_trading_control() {
         let client = reqwest::Client::new();
-        
+
         // Test get trading status
         let status_response = client
             .get(format!("{}/api/trading/status", API_BASE_URL))
@@ -149,12 +155,18 @@ mod api_tests {
             Ok(res) => {
                 assert_eq!(res.status(), 200);
                 let body: serde_json::Value = res.json().await.unwrap();
-                
+
                 assert!(body.get("is_trading").is_some());
-                println!("✅ Trading status endpoint passed: Trading = {}", body["is_trading"]);
+                println!(
+                    "✅ Trading status endpoint passed: Trading = {}",
+                    body["is_trading"]
+                );
             }
             Err(e) => {
-                println!("⚠️  Trading status test failed (server not running?): {}", e);
+                println!(
+                    "⚠️  Trading status test failed (server not running?): {}",
+                    e
+                );
             }
         }
 
@@ -174,13 +186,13 @@ mod api_tests {
                 // Can be 200 (success) or 503 (sentiment system not available)
                 if res.status() == 200 {
                     let body: serde_json::Value = res.json().await.unwrap();
-                    
+
                     assert!(body.get("symbol").is_some());
                     assert!(body.get("composite_score").is_some());
                     assert!(body.get("grok_analysis").is_some());
                     assert!(body.get("twitter_metrics").is_some());
                     assert!(body.get("telegram_metrics").is_some());
-                    
+
                     println!("✅ Sentiment endpoint passed");
                     println!("   Symbol: {}", body["symbol"]);
                     println!("   Composite score: {}", body["composite_score"]);
@@ -196,4 +208,3 @@ mod api_tests {
         }
     }
 }
-

@@ -1,11 +1,11 @@
-use axum::extract::ws::{WebSocket, Message};
+use axum::extract::ws::{Message, WebSocket};
+use chrono::Utc;
 use futures::{sink::SinkExt, stream::StreamExt};
-use std::sync::Arc;
-use tokio::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use chrono::Utc;
-use tracing::{info, error};
+use std::sync::Arc;
+use tokio::time::Duration;
+use tracing::{error, info};
 
 use super::server::ApiServer;
 
@@ -14,23 +14,20 @@ struct SentimentRequest {
     symbol: String,
 }
 
-pub async fn handle_sentiment_stream(
-    socket: WebSocket,
-    api: Arc<ApiServer>,
-) {
+pub async fn handle_sentiment_stream(socket: WebSocket, api: Arc<ApiServer>) {
     info!("🔌 Sentiment WebSocket stream connected");
-    
+
     let (mut sender, mut receiver) = socket.split();
-    
+
     // Send sentiment updates every 30 seconds
     let mut interval = tokio::time::interval(Duration::from_secs(30));
-    
+
     loop {
         tokio::select! {
             _ = interval.tick() => {
                 // Get trending symbols for sentiment analysis
                 let trending_symbols = vec!["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT"];
-                
+
                 for symbol in trending_symbols.iter().take(5) {
                     // Get real sentiment analysis
                     let sentiment_system = match api.sentiment_system.as_ref() {
@@ -42,7 +39,7 @@ pub async fn handle_sentiment_stream(
                     };
                     let sentiment = sentiment_system
                         .analyze_token_sentiment(symbol).await;
-                    
+
                     let message = json!({
                         "type": "sentiment_update",
                         "symbol": symbol,
@@ -68,21 +65,21 @@ pub async fn handle_sentiment_stream(
                             "timestamp": Utc::now().to_rfc3339(),
                         }
                     }).to_string();
-                    
+
                     if sender.send(Message::Text(message)).await.is_err() {
                         info!("🔌 Sentiment WebSocket client disconnected");
                         return;
                     }
                 }
             }
-            
+
             Some(Ok(msg)) = receiver.next() => {
                 match msg {
                     Message::Text(text) => {
                         // Handle client requests for specific symbols
                         if let Ok(request) = serde_json::from_str::<SentimentRequest>(&text) {
                             info!("📊 Sentiment request for: {}", request.symbol);
-                            
+
                             let sentiment_system = match api.sentiment_system.as_ref() {
                                 Some(sys) => sys,
                                 None => {
@@ -92,7 +89,7 @@ pub async fn handle_sentiment_stream(
                             };
                             let sentiment = sentiment_system
                                 .analyze_token_sentiment(&request.symbol).await;
-                            
+
                             let response = json!({
                                 "type": "sentiment_response",
                                 "symbol": request.symbol,
@@ -119,7 +116,7 @@ pub async fn handle_sentiment_stream(
                                     "timestamp": sentiment.timestamp.to_rfc3339(),
                                 }
                             }).to_string();
-                            
+
                             if sender.send(Message::Text(response)).await.is_err() {
                                 info!("🔌 Sentiment WebSocket client disconnected");
                                 break;
@@ -161,4 +158,3 @@ pub struct SentimentAlert {
     pub sentiment_score: f64,
     pub timestamp: String,
 }
-

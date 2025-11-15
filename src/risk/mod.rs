@@ -12,4 +12,3 @@ pub struct RiskParameters {
 pub mod controller;
 pub mod position_sizing;
 pub mod stop_loss;
-

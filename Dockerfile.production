@@ -1,0 +1,90 @@
+# Production Dockerfile for KuCoin Trading Bot
+# Multi-stage build for security and size optimization
+
+# Stage 1: Build the Rust backend
+FROM rust:1.75-slim as rust-builder
+
+# Install dependencies
+RUN apt-get update && apt-get install -y \
+    pkg-config \
+    libssl-dev \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Copy cargo files first for better caching
+COPY Cargo.toml Cargo.lock ./
+
+# Create dummy main to cache dependencies
+RUN mkdir src && echo "fn main() {}" > src/main.rs
+RUN cargo build --release
+RUN rm -rf src
+
+# Copy actual source code
+COPY src ./src
+COPY .env.production .env
+
+# Build the actual application
+RUN touch src/main.rs && cargo build --release
+
+# Stage 2: Build the frontend
+FROM node:20-slim as frontend-builder
+
+WORKDIR /app
+
+# Copy package files
+COPY frontend/package*.json ./
+RUN npm ci --only=production
+
+# Copy frontend source
+COPY frontend ./
+
+# Build frontend
+RUN npm run build
+
+# Stage 3: Final production image
+FROM debian:bookworm-slim
+
+# Install runtime dependencies
+RUN apt-get update && apt-get install -y \
+    ca-certificates \
+    libssl3 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user for security
+RUN useradd -m -u 1001 -s /bin/bash botuser
+
+WORKDIR /app
+
+# Copy built artifacts from builders
+COPY --from=rust-builder --chown=botuser:botuser /app/target/release/kucoin-ultimate-trading-bot ./bot
+COPY --from=frontend-builder --chown=botuser:botuser /app/.next ./frontend/.next
+COPY --from=frontend-builder --chown=botuser:botuser /app/public ./frontend/public
+COPY --from=frontend-builder --chown=botuser:botuser /app/node_modules ./frontend/node_modules
+COPY --from=frontend-builder --chown=botuser:botuser /app/package.json ./frontend/
+
+# Copy configuration files
+COPY --chown=botuser:botuser scripts/start-production.sh ./start.sh
+RUN chmod +x ./start.sh
+
+# Create necessary directories
+RUN mkdir -p /app/logs /app/data && chown -R botuser:botuser /app
+
+# Switch to non-root user
+USER botuser
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD curl -f http://localhost:8080/api/health || exit 1
+
+# Expose ports
+EXPOSE 8080 3000
+
+# Environment variables (override at runtime)
+ENV RUST_LOG=info
+ENV NODE_ENV=production
+ENV KUCOIN_SANDBOX=false
+
+# Start both backend and frontend
+CMD ["./start.sh"]

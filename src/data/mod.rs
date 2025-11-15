@@ -11,7 +11,6 @@ pub struct CandleData {
     pub volume: f64,
 }
 
+pub mod indicators;
 pub mod processor;
 pub mod timeframes;
-pub mod indicators;
-

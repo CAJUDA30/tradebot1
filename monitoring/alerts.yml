@@ -1,0 +1,159 @@
+# Alert Rules for Trading Bot Monitoring
+
+groups:
+  - name: trading_alerts
+    interval: 30s
+    rules:
+      # High-priority alerts
+      - alert: TradingBotDown
+        expr: up{job="trading-bot"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: trading-bot
+        annotations:
+          summary: "Trading bot is down"
+          description: "Trading bot has been down for more than 1 minute"
+      
+      - alert: ConsensusScoreLow
+        expr: consensus_score < 0.5
+        for: 5m
+        labels:
+          severity: warning
+          component: consensus
+        annotations:
+          summary: "Consensus score is critically low"
+          description: "Consensus score has been below 0.5 for 5 minutes (current: {{ $value }})"
+      
+      - alert: HighTradeFailureRate
+        expr: rate(trades_failed[5m]) / rate(trades_total[5m]) > 0.2
+        for: 5m
+        labels:
+          severity: critical
+          component: trading
+        annotations:
+          summary: "High trade failure rate"
+          description: "More than 20% of trades are failing (current: {{ $value | humanizePercentage }})"
+      
+      - alert: AccountBalanceLow
+        expr: account_balance_usdt < 100
+        for: 1m
+        labels:
+          severity: critical
+          component: account
+        annotations:
+          summary: "Account balance critically low"
+          description: "Account balance is below $100 (current: ${{ $value }})"
+      
+      - alert: DailyLossExceeded
+        expr: daily_pnl_usdt < -1000
+        for: 1m
+        labels:
+          severity: critical
+          component: risk
+        annotations:
+          summary: "Daily loss limit exceeded"
+          description: "Daily loss has exceeded $1000 (current: ${{ $value }})"
+      
+      # Performance alerts
+      - alert: HighTradeLatency
+        expr: histogram_quantile(0.95, rate(trade_latency_seconds_bucket[5m])) > 5
+        for: 5m
+        labels:
+          severity: warning
+          component: performance
+        annotations:
+          summary: "High trade execution latency"
+          description: "95th percentile trade latency is above 5 seconds (current: {{ $value }}s)"
+      
+      - alert: HighConsensusLatency
+        expr: histogram_quantile(0.95, rate(consensus_latency_seconds_bucket[5m])) > 2
+        for: 5m
+        labels:
+          severity: warning
+          component: consensus
+        annotations:
+          summary: "High consensus calculation latency"
+          description: "95th percentile consensus latency is above 2 seconds (current: {{ $value }}s)"
+      
+      # System health alerts
+      - alert: CircuitBreakerOpen
+        expr: circuit_breaker_state == 1
+        for: 1m
+        labels:
+          severity: critical
+          component: resilience
+        annotations:
+          summary: "Circuit breaker is open"
+          description: "Circuit breaker has been open for more than 1 minute"
+      
+      - alert: RateLimitExceeded
+        expr: rate(rate_limit_hits_total[5m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+          component: api
+        annotations:
+          summary: "Rate limit being hit frequently"
+          description: "Rate limit is being hit more than 10 times per 5 minutes"
+      
+      - alert: MarketDataErrors
+        expr: rate(market_data_errors_total[5m]) > 5
+        for: 5m
+        labels:
+          severity: warning
+          component: market-data
+        annotations:
+          summary: "High market data error rate"
+          description: "Market data errors occurring more than 5 times per 5 minutes"
+      
+      - alert: LowWinRate
+        expr: win_rate_percentage < 40
+        for: 30m
+        labels:
+          severity: warning
+          component: trading
+        annotations:
+          summary: "Win rate below threshold"
+          description: "Win rate has been below 40% for 30 minutes (current: {{ $value }}%)"
+      
+      # Infrastructure alerts
+      - alert: PostgreSQLDown
+        expr: up{job="postgresql"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: database
+        annotations:
+          summary: "PostgreSQL is down"
+          description: "PostgreSQL database has been down for more than 1 minute"
+      
+      - alert: RedisDown
+        expr: up{job="redis"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: cache
+        annotations:
+          summary: "Redis is down"
+          description: "Redis cache has been down for more than 1 minute"
+      
+      - alert: HighMemoryUsage
+        expr: (node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) / node_memory_MemTotal_bytes > 0.9
+        for: 5m
+        labels:
+          severity: warning
+          component: system
+        annotations:
+          summary: "High memory usage"
+          description: "Memory usage is above 90% (current: {{ $value | humanizePercentage }})"
+      
+      - alert: HighCPUUsage
+        expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+        for: 5m
+        labels:
+          severity: warning
+          component: system
+        annotations:
+          summary: "High CPU usage"
+          description: "CPU usage is above 80% (current: {{ $value }}%)"

@@ -56,7 +56,7 @@ impl ConsensusDecision {
     pub fn should_trade(&self) -> bool {
         matches!(self, ConsensusDecision::Trade { .. })
     }
-    
+
     pub fn get_confidence(&self) -> f64 {
         match self {
             ConsensusDecision::Trade { confidence, .. } => *confidence,
@@ -65,4 +65,3 @@ impl ConsensusDecision {
         }
     }
 }
-

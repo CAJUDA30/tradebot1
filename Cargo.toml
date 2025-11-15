@@ -57,10 +57,12 @@ redis = { version = "0.23", features = ["tokio-comp", "connection-manager"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 prometheus = "0.13"
+lazy_static = "1.4"
 
 # Error handling
 anyhow = "1.0"
 thiserror = "1.0"
+async-trait = "0.1"
 
 # Configuration
 dotenv = "0.15"

@@ -1,2 +1,1 @@
 // Stop loss management
-

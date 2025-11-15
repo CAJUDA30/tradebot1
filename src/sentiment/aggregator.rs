@@ -1,6 +1,6 @@
-use chrono::Utc;
+use super::{GrokAnalysis, SentimentAnalysis, TelegramMetrics, TwitterMetrics};
 use crate::config::SentimentWeights;
-use super::{SentimentAnalysis, GrokAnalysis, TwitterMetrics, TelegramMetrics};
+use chrono::Utc;
 
 pub struct SentimentAggregator {
     weights: SentimentWeights,
@@ -10,7 +10,7 @@ impl SentimentAggregator {
     pub fn new(weights: SentimentWeights) -> Self {
         Self { weights }
     }
-    
+
     pub async fn aggregate(
         &self,
         symbol: &str,
@@ -20,17 +20,16 @@ impl SentimentAggregator {
         telegram: TelegramMetrics,
     ) -> SentimentAnalysis {
         // Calculate weighted composite score
-        let composite_score = 
-            grok.sentiment_score * self.weights.grok_ai +
-            twitter.sentiment_score * self.weights.twitter_raw +
-            telegram.sentiment_score * self.weights.telegram_raw +
-            twitter.influencer_sentiment * self.weights.influencer +
-            (twitter.velocity / 100.0) * self.weights.velocity;
-        
+        let composite_score = grok.sentiment_score * self.weights.grok_ai
+            + twitter.sentiment_score * self.weights.twitter_raw
+            + telegram.sentiment_score * self.weights.telegram_raw
+            + twitter.influencer_sentiment * self.weights.influencer
+            + (twitter.velocity / 100.0) * self.weights.velocity;
+
         // Calculate confidence based on data availability
         let data_points = twitter.total_tweets + telegram.total_messages;
         let confidence = (data_points as f64 / 500.0).min(1.0) * grok.confidence;
-        
+
         SentimentAnalysis {
             symbol: symbol.to_string(),
             timestamp: Utc::now(),
@@ -43,4 +42,3 @@ impl SentimentAggregator {
         }
     }
 }
-

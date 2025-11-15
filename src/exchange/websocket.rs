@@ -12,4 +12,3 @@ impl KuCoinWebSocket {
         Ok(Self {})
     }
 }
-

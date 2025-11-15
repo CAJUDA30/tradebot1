@@ -1,5 +1,5 @@
-use crate::sentiment::SentimentAnalysis;
 use super::ConsensusDecision;
+use crate::sentiment::SentimentAnalysis;
 
 pub struct QualityScorer {
     // Quality scoring parameters
@@ -9,22 +9,26 @@ impl QualityScorer {
     pub fn new() -> Self {
         Self {}
     }
-    
-    pub fn calculate_score(&self, technical: &ConsensusDecision, sentiment: &SentimentAnalysis) -> f64 {
+
+    pub fn calculate_score(
+        &self,
+        technical: &ConsensusDecision,
+        sentiment: &SentimentAnalysis,
+    ) -> f64 {
         let technical_score = match technical {
             ConsensusDecision::Trade { confidence, .. } => confidence * 10.0,
             _ => 5.0,
         };
-        
+
         // Adjust score based on sentiment strength
         let sentiment_adjustment = if sentiment.composite_score < -0.5 {
-            1.2  // Strong bearish sentiment boosts score for shorts
+            1.2 // Strong bearish sentiment boosts score for shorts
         } else if sentiment.composite_score < 0.0 {
-            1.0  // Mild bearish is neutral
+            1.0 // Mild bearish is neutral
         } else {
-            0.8  // Positive sentiment reduces score for shorts
+            0.8 // Positive sentiment reduces score for shorts
         };
-        
+
         // Adjust for data quality
         let data_quality = if sentiment.data_points > 100 {
             1.1
@@ -33,8 +37,7 @@ impl QualityScorer {
         } else {
             0.9
         };
-        
+
         (technical_score * sentiment_adjustment * data_quality).min(10.0)
     }
 }
-
