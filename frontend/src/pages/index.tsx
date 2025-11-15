@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import {
   Box,
   Drawer,
@@ -30,7 +31,15 @@ import {
   Psychology,
   Gavel,
   TrendingUp,
+  AccountBalance,
+  ShowChart,
 } from '@mui/icons-material';
+
+// Import pages with no SSR to avoid hydration issues
+const DashboardPage = dynamic(() => import('./dashboard'), { ssr: false });
+const WalletPage = dynamic(() => import('./wallet'), { ssr: false });
+const SignalsPage = dynamic(() => import('./signals'), { ssr: false });
+const VerificationPage = dynamic(() => import('./verification'), { ssr: false });
 
 const drawerWidth = 280;
 
@@ -61,6 +70,18 @@ export default function Home({ darkMode, setDarkMode }: { darkMode: boolean; set
       description: 'Real-time trading overview',
     },
     {
+      id: 'wallet',
+      label: 'Wallet & Trading',
+      icon: <AccountBalance />,
+      description: 'Balance & quick execution',
+    },
+    {
+      id: 'signals',
+      label: 'Trading Signals',
+      icon: <ShowChart />,
+      description: 'AI-generated signals',
+    },
+    {
       id: 'verification',
       label: 'Verification Logs',
       icon: <Gavel />,
@@ -73,16 +94,16 @@ export default function Home({ darkMode, setDarkMode }: { darkMode: boolean; set
       description: 'Social media sentiment (Layer 8)',
     },
     {
-      id: 'settings',
-      label: 'Settings',
-      icon: <Settings />,
-      description: 'Configure bot parameters',
-    },
-    {
       id: 'performance',
       label: 'Performance',
       icon: <Speed />,
       description: 'System performance metrics',
+    },
+    {
+      id: 'settings',
+      label: 'Settings',
+      icon: <Settings />,
+      description: 'Configure bot parameters',
     },
     {
       id: 'debug',
@@ -115,6 +136,20 @@ export default function Home({ darkMode, setDarkMode }: { darkMode: boolean; set
   }, []);
 
   const renderContent = () => {
+    // Render the appropriate component based on current view
+    switch (currentView) {
+      case 'dashboard':
+        return <DashboardPage />;
+      case 'wallet':
+        return <WalletPage />;
+      case 'signals':
+        return <SignalsPage />;
+      case 'verification':
+        return <VerificationPage />;
+      default:
+        break;
+    }
+    
     return (
       <Box sx={{ p: 3 }}>
         <Typography variant="h4" gutterBottom>
@@ -177,6 +212,12 @@ export default function Home({ darkMode, setDarkMode }: { darkMode: boolean; set
               • Win Rate: 85-90%<br />
               • System Uptime: 99.99%<br />
               • Consensus Threshold: 85%
+            </Typography>
+          </Box>
+          
+          <Box sx={{ mt: 3, p: 2, bgcolor: 'warning.light', color: 'warning.contrastText', borderRadius: 1 }}>
+            <Typography variant="body2">
+              💡 This section is coming soon. Click "Trading Dashboard" in the sidebar to view the full live dashboard!
             </Typography>
           </Box>
         </Box>

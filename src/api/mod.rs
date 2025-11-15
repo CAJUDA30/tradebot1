@@ -2,19 +2,22 @@ use anyhow::Result;
 use std::sync::Arc;
 use tracing::info;
 
-mod websocket;
-mod rest;
+pub mod server;
+pub mod websocket_manager;
+pub mod consensus_api;
+pub mod trading_api;
+pub mod sentiment_websocket;
 
 use crate::infrastructure::BulletproofInfrastructure;
+use server::ApiServer;
 
 pub async fn start_frontend_server(infrastructure: Arc<BulletproofInfrastructure>) -> Result<()> {
     info!("🌐 Starting frontend API server on port 8080");
     
-    // TODO: Implement full API server with WebSocket and REST endpoints
-    // This will handle communication between Rust backend and Node.js/React frontend
+    // Create and start the API server with full WebSocket and REST endpoints
+    let api_server = Arc::new(ApiServer::new(infrastructure).await?);
     
-    // For now, just keep the server alive
-    tokio::time::sleep(tokio::time::Duration::from_secs(u64::MAX)).await;
+    api_server.start().await?;
     
     Ok(())
 }

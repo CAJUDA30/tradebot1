@@ -64,3 +64,26 @@ pub enum OrderStatus {
     Failed,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Account {
+    pub id: String,
+    pub currency: String,
+    pub balance: f64,
+    pub available: f64,
+    pub holds: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AccountTransaction {
+    pub id: String,
+    pub currency: String,
+    pub amount: f64,
+    pub fee: f64,
+    pub balance: f64,
+    pub account_type: String,
+    pub biz_type: String,
+    pub direction: String,
+    pub created_at: i64,
+    pub context: String,
+}
+

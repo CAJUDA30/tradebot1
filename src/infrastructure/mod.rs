@@ -12,8 +12,6 @@ pub use bulletproof::TradingEngine;
 
 use crate::config::Config;
 use crate::sentiment::SocialSentimentSystem;
-use crate::ai::EnhancedEightLayerConsensus;
-use crate::exchange::KuCoinClient;
 
 /// Bulletproof infrastructure with triple redundancy
 pub struct BulletproofInfrastructure {
@@ -25,8 +23,11 @@ pub struct BulletproofInfrastructure {
     // Active engine tracker
     active_engine: Arc<RwLock<EngineId>>,
     
-    // Configuration
-    config: Config,
+    // Configuration - public for API access
+    pub config: Config,
+    
+    // Sentiment system - public for API access
+    pub sentiment_system: Option<Arc<SocialSentimentSystem>>,
     
     // Health monitor
     health_monitor: Arc<health::HealthMonitor>,
@@ -43,6 +44,16 @@ pub enum EngineId {
 }
 
 impl BulletproofInfrastructure {
+    /// Get the currently active trading engine
+    pub async fn get_trading_engine(&self) -> Arc<RwLock<TradingEngine>> {
+        let active = *self.active_engine.read().await;
+        match active {
+            EngineId::Primary => self.primary_engine.clone(),
+            EngineId::Secondary => self.secondary_engine.clone(),
+            EngineId::Tertiary => self.tertiary_engine.clone(),
+        }
+    }
+    
     pub async fn new(config: Config) -> Result<Self> {
         info!("🏗️  Initializing bulletproof infrastructure with triple redundancy");
         
@@ -68,6 +79,7 @@ impl BulletproofInfrastructure {
             tertiary_engine,
             active_engine: Arc::new(RwLock::new(EngineId::Primary)),
             config: config.clone(),
+            sentiment_system: None,
             health_monitor: Arc::new(health::HealthMonitor::new(config.clone())),
             self_healing: Arc::new(self_healing::SelfHealingSystem::new()),
         };
@@ -95,8 +107,11 @@ impl BulletproofInfrastructure {
         Ok(())
     }
     
-    pub async fn initialize_with_sentiment(&self, sentiment_system: Arc<SocialSentimentSystem>) -> Result<()> {
+    pub async fn initialize_with_sentiment(&mut self, sentiment_system: Arc<SocialSentimentSystem>) -> Result<()> {
         info!("🚀 Initializing all trading systems with sentiment analysis (8-layer mode)");
+        
+        // Store sentiment system
+        self.sentiment_system = Some(sentiment_system.clone());
         
         // Initialize engines with sentiment system
         self.primary_engine.write().await.set_sentiment_system(sentiment_system.clone()).await;

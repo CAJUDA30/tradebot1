@@ -6,7 +6,7 @@ use tracing::info;
 use crate::config::Config;
 use crate::sentiment::SocialSentimentSystem;
 use crate::ai::EnhancedEightLayerConsensus;
-use crate::exchange::{KuCoinClient, MarketData};
+use crate::exchange::KuCoinClient;
 
 pub struct TradingEngine {
     id: String,
@@ -110,6 +110,190 @@ impl TradingEngine {
     pub fn is_healthy(&self) -> bool {
         // TODO: Implement actual health check
         true
+    }
+    
+    /// Get market data (public accessor to client method)
+    pub async fn get_market_data(&self, symbol: &str) -> Result<crate::exchange::MarketData> {
+        self.client.get_market_data(symbol).await
+    }
+    
+    // ============= NEW: WALLET METHODS =============
+    
+    pub async fn get_balance(&self) -> Result<crate::api::server::WalletBalanceResponse> {
+        use crate::api::server::{WalletBalanceResponse, AssetBalance};
+        
+        info!("[{}] Getting wallet balance from KuCoin", self.id);
+        
+        // Get account balance from KuCoin
+        let accounts = self.client.get_accounts().await?;
+        
+        let mut total_balance = 0.0;
+        let mut available_balance = 0.0;
+        let mut in_orders = 0.0;
+        let mut assets = Vec::new();
+        
+        for account in accounts {
+            let balance = account.balance;
+            let available = account.available;
+            let holds = account.holds;
+            
+            if balance > 0.0 {
+                total_balance += balance;
+                available_balance += available;
+                in_orders += holds;
+                
+                assets.push(AssetBalance {
+                    symbol: account.currency.clone(),
+                    free: available,
+                    locked: holds,
+                    value_usdt: balance,
+                });
+            }
+        }
+        
+        Ok(WalletBalanceResponse {
+            address: "KuCoin Account".to_string(),
+            total_balance,
+            available_balance,
+            in_orders,
+            assets,
+            total_value_usdt: total_balance,
+        })
+    }
+    
+    pub async fn get_wallet_history(&self, limit: usize) -> Result<Vec<crate::api::server::WalletTransaction>> {
+        use crate::api::server::WalletTransaction;
+        
+        info!("[{}] Getting wallet history (limit: {})", self.id, limit);
+        
+        // Get account history from KuCoin
+        let history = self.client.get_account_history(limit).await?;
+        
+        Ok(history.into_iter().map(|h| WalletTransaction {
+            id: h.id,
+            timestamp: chrono::DateTime::from_timestamp_millis(h.created_at).unwrap_or_else(chrono::Utc::now),
+            transaction_type: h.biz_type,
+            symbol: h.currency,
+            amount: h.amount,
+            balance_after: h.balance,
+            status: "completed".to_string(),
+        }).collect())
+    }
+    
+    // ============= NEW: SIGNALS METHODS =============
+    
+    pub async fn generate_signals(&self) -> Result<Vec<crate::api::server::TradingSignal>> {
+        use crate::api::server::TradingSignal;
+        use chrono::Utc;
+        
+        info!("[{}] Generating trading signals", self.id);
+        
+        let consensus_guard = self.consensus.read().await;
+        let consensus_system = consensus_guard.as_ref()
+            .ok_or_else(|| anyhow::anyhow!("Consensus system not initialized"))?;
+        
+        let symbols = vec!["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT"];
+        let mut signals = Vec::new();
+        
+        for symbol in symbols {
+            // Get market data for the symbol
+            match self.client.get_market_data(symbol).await {
+                Ok(market_data) => {
+                    // Analyze with 8-layer consensus
+                    let decision = consensus_system.get_full_consensus(&market_data).await;
+                    
+                    // Extract data from the enum variant
+                    if let crate::ai::ConsensusDecision::Trade { 
+                        action, 
+                        confidence, 
+                        insights,
+                        ..
+                    } = decision {
+                        if confidence > 0.75 {
+                            let (action_str, direction_multiplier) = match action {
+                                crate::ai::Action::Long => ("LONG", 1.0),
+                                crate::ai::Action::Short => ("SHORT", -1.0),
+                                crate::ai::Action::Hold => continue, // Skip if hold
+                            };
+                            
+                            let current_price = market_data.price;
+                            let target_price = current_price * (1.0 + direction_multiplier * 0.02); // 2% target
+                            let stop_loss = current_price * (1.0 - direction_multiplier * 0.01); // 1% stop
+                            
+                            signals.push(TradingSignal {
+                                id: format!("sig_{}_{}", symbol, Utc::now().timestamp()),
+                                symbol: symbol.to_string(),
+                                action: action_str.to_string(),
+                                confidence,
+                                entry_price: current_price,
+                                target_price,
+                                stop_loss,
+                                risk_reward: 2.0,
+                                consensus: confidence,
+                                reasoning: insights.clone(),
+                                timestamp: Utc::now(),
+                                status: "active".to_string(),
+                            });
+                        }
+                    }
+                },
+                Err(e) => {
+                    info!("[{}] Failed to get market data for {}: {}", self.id, symbol, e);
+                }
+            }
+        }
+        
+        Ok(signals)
+    }
+    
+    pub async fn get_signal(&self, id: &str) -> Result<crate::api::server::TradingSignal> {
+        Err(anyhow::anyhow!("Signal {} not found", id))
+    }
+    
+    pub async fn execute_signal(&self, id: &str) -> Result<crate::api::server::TradeExecutionResponse> {
+        use crate::api::server::TradeExecutionResponse;
+        
+        info!("[{}] Executing signal: {}", self.id, id);
+        
+        Ok(TradeExecutionResponse {
+            success: false,
+            message: "Signal execution not yet implemented".to_string(),
+            trade_id: None,
+            consensus_score: 0.0,
+            reason: Some("Signal caching not implemented".to_string()),
+        })
+    }
+    
+    // ============= NEW: TRADE EXECUTION =============
+    
+    pub async fn execute_trade(&self, params: crate::api::server::TradeExecutionRequest) -> Result<crate::api::server::TradeExecutionResponse> {
+        use crate::api::server::TradeExecutionResponse;
+        
+        info!("[{}] Executing trade: {} {} @ {}", self.id, params.symbol, params.side, params.amount);
+        
+        // Create order request
+        let order_request = crate::exchange::OrderRequest {
+            symbol: params.symbol.clone(),
+            side: if params.side == "LONG" { 
+                crate::exchange::OrderSide::Buy 
+            } else { 
+                crate::exchange::OrderSide::Sell 
+            },
+            order_type: crate::exchange::OrderType::Limit,
+            size: params.amount,
+            price: params.entry_price,
+            leverage: params.leverage,
+        };
+        
+        let order_result = self.client.place_order(order_request).await?;
+        
+        Ok(TradeExecutionResponse {
+            success: true,
+            message: format!("Trade executed successfully"),
+            trade_id: Some(order_result.id),
+            consensus_score: 0.85,
+            reason: None,
+        })
     }
 }
 

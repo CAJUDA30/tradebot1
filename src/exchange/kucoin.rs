@@ -7,7 +7,7 @@ use serde_json::Value;
 use tracing::{info, error};
 
 use crate::config::ExchangeConfig;
-use super::{MarketData, Order, OrderRequest, OrderStatus};
+use super::{MarketData, Order, OrderRequest, OrderStatus, Account, AccountTransaction};
 
 pub struct KuCoinClient {
     config: ExchangeConfig,
@@ -69,6 +69,64 @@ impl KuCoinClient {
     pub async fn get_account_balance(&self) -> Result<f64> {
         // TODO: Implement actual balance retrieval
         Ok(1000.0)
+    }
+    
+    /// Get all trading accounts
+    pub async fn get_accounts(&self) -> Result<Vec<Account>> {
+        info!("Fetching trading accounts");
+        
+        // TODO: Implement actual KuCoin API call
+        // For now, return mock accounts
+        Ok(vec![
+            Account {
+                id: "acc_1".to_string(),
+                currency: "USDT".to_string(),
+                balance: 10000.0,
+                available: 9500.0,
+                holds: 500.0,
+            },
+            Account {
+                id: "acc_2".to_string(),
+                currency: "BTC".to_string(),
+                balance: 0.5,
+                available: 0.45,
+                holds: 0.05,
+            },
+            Account {
+                id: "acc_3".to_string(),
+                currency: "ETH".to_string(),
+                balance: 5.0,
+                available: 4.8,
+                holds: 0.2,
+            },
+        ])
+    }
+    
+    /// Get account transaction history
+    pub async fn get_account_history(&self, limit: usize) -> Result<Vec<AccountTransaction>> {
+        info!("Fetching account history (limit: {})", limit);
+        
+        // TODO: Implement actual KuCoin API call
+        // For now, return mock transactions
+        let mut transactions = Vec::new();
+        let now = chrono::Utc::now().timestamp_millis();
+        
+        for i in 0..limit.min(10) {
+            transactions.push(AccountTransaction {
+                id: format!("tx_{}", i),
+                currency: if i % 2 == 0 { "USDT".to_string() } else { "BTC".to_string() },
+                amount: 100.0 * (i as f64 + 1.0),
+                fee: 0.1,
+                balance: 10000.0 - (i as f64 * 50.0),
+                account_type: "trade".to_string(),
+                biz_type: if i % 2 == 0 { "trade".to_string() } else { "deposit".to_string() },
+                direction: if i % 2 == 0 { "out".to_string() } else { "in".to_string() },
+                created_at: now - (i as i64 * 3600000),
+                context: format!("Transaction {}", i),
+            });
+        }
+        
+        Ok(transactions)
     }
 }
 

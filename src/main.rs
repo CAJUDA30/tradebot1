@@ -48,9 +48,7 @@ async fn main() -> Result<()> {
     
     // Initialize bulletproof infrastructure with triple redundancy
     info!("🔧 Initializing bulletproof infrastructure...");
-    let infrastructure = Arc::new(
-        BulletproofInfrastructure::new(config.clone()).await?
-    );
+    let mut infrastructure = BulletproofInfrastructure::new(config.clone()).await?;
     info!("✅ Triple redundancy infrastructure initialized");
     
     // Initialize social sentiment system (8th layer)
@@ -67,6 +65,9 @@ async fn main() -> Result<()> {
         info!("⚠️  Social sentiment analysis disabled - running with 7 layers only");
         infrastructure.initialize().await?;
     }
+    
+    // Wrap infrastructure in Arc after initialization
+    let infrastructure = Arc::new(infrastructure);
     
     info!("🎯 All systems operational - starting trading operations");
     
